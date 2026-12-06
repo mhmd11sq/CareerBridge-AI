@@ -1,4 +1,4 @@
-
+import traceback
 import streamlit as st
 import pandas as pd
 import re
@@ -283,25 +283,13 @@ def auth_page():
                             "Signup submitted. If email confirmation is required, confirm your email and then log in."
                         )
 
-                except UnicodeEncodeError:
-                    st.error(
-                        "حدث خطأ في ترميز البيانات. تأكد أن البريد وكلمة المرور لا يحتويان على أحرف غير معتادة، ثم أعد المحاولة."
-                        if AR else
-                        "Text encoding error. Check your email and password, then try again."
-                    )
+                except UnicodeEncodeError as e:
+    st.error("حدث خطأ ترميز أثناء التسجيل.")
+    st.code(traceback.format_exc())
 
-                except Exception as e:
-                    error_text = str(e)
-                    if "already registered" in error_text.lower() or "user already registered" in error_text.lower():
-                        st.error(
-                            "هذا البريد مسجل مسبقًا. انتقل إلى تسجيل الدخول."
-                            if AR else "This email is already registered. Please log in."
-                        )
-                    else:
-                        st.error(
-                            "تعذر إنشاء الحساب. راجع البيانات وحاول مجددًا."
-                            if AR else "Signup failed. Check your details and try again."
-                        )
+except Exception as e:
+    st.error("تعذر إنشاء الحساب.")
+    st.code(traceback.format_exc())
                         st.caption(error_text[:500])
 
 # =========================
