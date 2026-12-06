@@ -3,14 +3,21 @@ import streamlit as st
 import pandas as pd
 from pypdf import PdfReader
 from io import BytesIO
-
+from supabase import create_client
 st.set_page_config(
     page_title="CareerBridge AI",
     page_icon="🌉",
     layout="wide",
     initial_sidebar_state="expanded"
 )
+@st.cache_resource
+def get_supabase():
+    return create_client(
+        st.secrets["SUPABASE_URL"],
+        st.secrets["SUPABASE_KEY"]
+    )
 
+supabase = get_supabase()
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
