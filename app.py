@@ -1,550 +1,390 @@
 
 import streamlit as st
 import pandas as pd
-from pypdf import PdfReader
+import re
 from io import BytesIO
+from pypdf import PdfReader
 from supabase import create_client
+from datetime import datetime
 
+# =========================
+# APP CONFIG
+# =========================
 st.set_page_config(
     page_title="CareerBridge AI",
-    page_icon="🌉",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    page_icon="💼",
+    layout="wide"
 )
-
-# -------------------- LANGUAGE --------------------
-
-if "lang" not in st.session_state:
-    st.session_state.lang = "ar"
-
-LANG = {
-    "ar": {
-        "name": "العربية", "welcome": "مستقبلك المهني يبدأ هنا",
-        "subtitle": "منصة ذكية تربط المواهب بالفرص المناسبة",
-        "login": "تسجيل الدخول", "signup": "إنشاء حساب",
-        "email": "البريد الإلكتروني", "password": "كلمة المرور",
-        "full_name": "الاسم الكامل", "role": "نوع الحساب",
-        "seeker": "باحث عن عمل", "company": "شركة",
-        "logout": "تسجيل الخروج", "dashboard": "الرئيسية",
-        "jobs": "استكشاف الوظائف", "applications": "طلباتي",
-        "resume": "السيرة الذاتية", "profile": "ملفي الشخصي",
-        "post": "نشر وظيفة", "manage": "إدارة الوظائف",
-        "applicants": "المتقدمون", "company_name": "اسم الشركة",
-        "phone": "رقم الهاتف", "location": "الموقع",
-        "headline": "المسمى المهني", "bio": "نبذة عنك",
-        "save": "حفظ التغييرات", "search": "ابحث عن وظيفة",
-        "apply": "تقدم للوظيفة", "description": "وصف الوظيفة",
-        "title": "المسمى الوظيفي", "type": "نوع العمل",
-        "workplace": "نظام العمل", "experience": "الخبرة المطلوبة",
-        "publish": "نشر الوظيفة", "salary": "الراتب",
-        "no_jobs": "لا توجد وظائف متاحة حاليًا",
-        "success": "تمت العملية بنجاح",
-        "error": "حدث خطأ", "pending": "قيد المراجعة",
-        "status": "الحالة", "cover": "رسالة التقديم",
-        "upload": "ارفع سيرتك الذاتية PDF",
-        "analyze": "استخراج بيانات السيرة الذاتية",
-        "register_first": "أنشئ حسابًا أو سجل الدخول للمتابعة",
-        "company_setup": "إعداد ملف الشركة",
-        "website": "الموقع الإلكتروني",
-        "industry": "مجال الشركة",
-        "about": "عن الشركة",
-        "create_company": "إنشاء ملف الشركة",
-        "verification": "حالة التحقق",
-        "no_applications": "لا توجد طلبات تقديم حتى الآن",
-        "choose": "اختر",
-        "remote": "عن بُعد",
-        "onsite": "من مقر الشركة",
-        "hybrid": "هجين",
-        "fulltime": "دوام كامل",
-        "parttime": "دوام جزئي",
-        "internship": "تدريب",
-        "entry": "مبتدئ",
-        "mid": "متوسط",
-        "senior": "خبير",
-        "hero_button": "اكتشف الفرص",
-        "account_exists": "لديك حساب بالفعل؟",
-        "no_account": "ليس لديك حساب؟",
-        "password_help": "استخدم كلمة مرور قوية لا تقل عن 8 أحرف",
-        "empty": "يرجى إكمال الحقول المطلوبة",
-        "no_company": "أنشئ ملف شركتك أولًا من قسم إعداد الشركة",
-        "company_section": "إعداد الشركة",
-        "active": "نشط",
-        "available": "الوظائف المتاحة",
-        "my_apps": "طلباتي",
-        "company_jobs": "وظائفي",
-        "applicants_count": "المتقدمون",
-        "no_profile": "لم يتم العثور على ملفك الشخصي",
-        "language": "اللغة",
-        "intro": "بوابتك نحو مستقبل مهني أفضل",
-        "resume_note": "يتم استخراج النص من الملف حاليًا. حفظ الملفات في التخزين السحابي سيُضاف في مرحلة لاحقة."
-    },
-    "en": {
-        "name": "English", "welcome": "Your Career Starts Here",
-        "subtitle": "An intelligent platform connecting talent with opportunity",
-        "login": "Login", "signup": "Create Account",
-        "email": "Email Address", "password": "Password",
-        "full_name": "Full Name", "role": "Account Type",
-        "seeker": "Job Seeker", "company": "Company",
-        "logout": "Logout", "dashboard": "Dashboard",
-        "jobs": "Explore Jobs", "applications": "My Applications",
-        "resume": "Resume", "profile": "My Profile",
-        "post": "Post a Job", "manage": "Manage Jobs",
-        "applicants": "Applicants", "company_name": "Company Name",
-        "phone": "Phone", "location": "Location",
-        "headline": "Professional Headline", "bio": "About You",
-        "save": "Save Changes", "search": "Search jobs",
-        "apply": "Apply Now", "description": "Job Description",
-        "title": "Job Title", "type": "Employment Type",
-        "workplace": "Workplace Type", "experience": "Experience Level",
-        "publish": "Publish Job", "salary": "Salary",
-        "no_jobs": "No jobs available right now",
-        "success": "Operation completed successfully",
-        "error": "An error occurred", "pending": "Pending",
-        "status": "Status", "cover": "Cover Letter",
-        "upload": "Upload your PDF resume",
-        "analyze": "Extract Resume Text",
-        "register_first": "Create an account or log in to continue",
-        "company_setup": "Company Profile Setup",
-        "website": "Website", "industry": "Industry",
-        "about": "About the Company",
-        "create_company": "Create Company Profile",
-        "verification": "Verification Status",
-        "no_applications": "No applications yet",
-        "choose": "Choose",
-        "remote": "Remote", "onsite": "On-site", "hybrid": "Hybrid",
-        "fulltime": "Full-time", "parttime": "Part-time",
-        "internship": "Internship",
-        "entry": "Entry Level", "mid": "Mid Level", "senior": "Senior",
-        "hero_button": "Explore Opportunities",
-        "account_exists": "Already have an account?",
-        "no_account": "Don't have an account?",
-        "password_help": "Use a strong password of at least 8 characters",
-        "empty": "Please complete the required fields",
-        "no_company": "Create your company profile first",
-        "company_section": "Company Setup",
-        "active": "Active", "available": "Available Jobs",
-        "my_apps": "My Applications", "company_jobs": "My Jobs",
-        "applicants_count": "Applicants",
-        "no_profile": "Your profile was not found",
-        "language": "Language",
-        "intro": "Your gateway to a better career",
-        "resume_note": "Text is extracted from the PDF for now. Cloud file storage will be added in a later stage."
-    }
-}
-
-t = LANG[st.session_state.lang]
-
-# -------------------- DESIGN --------------------
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap');
-
-.stApp {
-    background: #F4F7FC;
+.stApp {background-color:#f5f7fb;}
+.main-title {
+    background:linear-gradient(120deg,#102a43,#176b87);
+    color:white;
+    padding:25px;
+    border-radius:15px;
+    text-align:center;
+    margin-bottom:20px;
 }
-html, body, [class*="css"] {
-    font-family: 'Cairo', 'Inter', sans-serif;
+.card {
+    background:white;
+    padding:18px;
+    border-radius:12px;
+    border:1px solid #e5eaf0;
+    margin-bottom:12px;
 }
-.block-container {
-    max-width: 1200px;
-    padding-top: 1.5rem;
-    padding-bottom: 3rem;
-}
-section[data-testid="stSidebar"] {
-    background: #102443;
-}
-section[data-testid="stSidebar"] * {
-    color: #FFFFFF !important;
-}
-.hero {
-    background: linear-gradient(120deg, #102443, #2457A6);
-    padding: 35px;
-    border-radius: 22px;
-    color: white;
-    margin-bottom: 24px;
-    box-shadow: 0 12px 30px rgba(20,50,90,.12);
-}
-.hero h1 {
-    color: white !important;
-    font-size: 34px;
-    font-weight: 800;
-}
-.hero p {
-    color: #DCE8FA;
-    font-size: 16px;
-}
-.metric {
-    background: white;
-    padding: 22px;
-    border: 1px solid #E4EAF3;
-    border-radius: 17px;
-    box-shadow: 0 4px 14px rgba(20,50,90,.04);
-}
-.metric h2 {
-    color: #2457A6;
-    font-size: 30px;
-}
-.metric p {
-    color: #68758A;
-}
-.stButton > button {
-    border-radius: 11px;
-    border: 0;
-    background: #2457A6;
-    color: white;
-    font-weight: 700;
-    min-height: 42px;
-}
-.stButton > button:hover {
-    background: #173E7D;
-    color: white;
-}
-div[data-testid="stForm"] {
-    background: white;
-    padding: 22px;
-    border-radius: 17px;
-    border: 1px solid #E4EAF3;
-}
-div[data-testid="stTextInput"] input,
-div[data-testid="stTextArea"] textarea {
-    border-radius: 10px;
-}
-footer {visibility: hidden;}
+.small {color:#64748b;font-size:13px;}
 </style>
 """, unsafe_allow_html=True)
 
-# -------------------- DATABASE --------------------
+# =========================
+# LANGUAGE
+# =========================
+if "language" not in st.session_state:
+    st.session_state.language = "العربية"
 
+language = st.sidebar.selectbox(
+    "Language / اللغة",
+    ["العربية", "English"],
+    index=0 if st.session_state.language == "العربية" else 1
+)
+st.session_state.language = language
+AR = language == "العربية"
+
+T = {
+    "title": "جسر المسار المهني" if AR else "CareerBridge AI",
+    "subtitle": "منصتك الذكية للربط بين الخريجين وفرص العمل" if AR
+                else "Your smart bridge between graduates and jobs",
+    "login": "تسجيل الدخول" if AR else "Login",
+    "signup": "إنشاء حساب" if AR else "Create Account",
+    "email": "البريد الإلكتروني" if AR else "Email",
+    "password": "كلمة المرور" if AR else "Password",
+    "name": "الاسم الكامل" if AR else "Full Name",
+    "role": "نوع الحساب" if AR else "Account Type",
+    "seeker": "باحث عن عمل" if AR else "Job Seeker",
+    "company": "شركة / صاحب عمل" if AR else "Company / Employer",
+    "logout": "تسجيل الخروج" if AR else "Logout",
+    "dashboard": "الرئيسية" if AR else "Dashboard",
+    "jobs": "استكشاف الوظائف" if AR else "Explore Jobs",
+    "applications": "طلباتي" if AR else "My Applications",
+    "profile": "الملف الشخصي" if AR else "My Profile",
+    "resume": "تحليل السيرة الذاتية" if AR else "Resume Analysis",
+    "post_job": "نشر وظيفة" if AR else "Post a Job",
+    "manage_jobs": "إدارة الوظائف" if AR else "Manage Jobs",
+    "welcome": "مرحبًا بك في CareerBridge AI" if AR
+               else "Welcome to CareerBridge AI",
+    "save": "حفظ" if AR else "Save",
+    "search": "بحث" if AR else "Search",
+    "no_jobs": "لا توجد وظائف منشورة حاليًا." if AR
+               else "No jobs published yet.",
+    "success": "تمت العملية بنجاح." if AR else "Operation completed.",
+    "error": "حدث خطأ. حاول مرة أخرى." if AR else "An error occurred. Please try again."
+}
+
+# =========================
+# SUPABASE CONNECTION
+# =========================
+@st.cache_resource
 def get_supabase():
-    return create_client(
-        st.secrets["SUPABASE_URL"],
-        st.secrets["SUPABASE_KEY"]
-    )
+    url = st.secrets["SUPABASE_URL"]
+    key = st.secrets["SUPABASE_KEY"]
+    return create_client(url, key)
 
 try:
     supabase = get_supabase()
-    if st.session_state.get("access_token"):
-        supabase.auth.set_session(
-            st.session_state.access_token,
-            st.session_state.refresh_token
-        )
 except Exception:
-    supabase = None
-
-def db_error(error):
-    st.error(f"{t['error']}: {str(error)}")
-
-def get_user():
-    if not supabase or not st.session_state.get("access_token"):
-        return None
-    try:
-        result = supabase.auth.get_user()
-        return result.user
-    except Exception:
-        return None
-
-user = get_user()
-
-# -------------------- LANGUAGE CONTROL --------------------
-
-with st.sidebar:
-    st.markdown("# 🌉 CareerBridge AI")
-    st.caption(t["intro"])
-    selected_language = st.selectbox(
-        t["language"],
-        ["العربية", "English"],
-        index=0 if st.session_state.lang == "ar" else 1
+    st.error(
+        "تعذر الاتصال بقاعدة البيانات. تحقق من إعدادات Secrets في Streamlit."
+        if AR else
+        "Database connection failed. Check Streamlit Secrets."
     )
-    new_lang = "ar" if selected_language == "العربية" else "en"
-    if new_lang != st.session_state.lang:
-        st.session_state.lang = new_lang
-        st.rerun()
+    st.stop()
 
-# -------------------- AUTHENTICATION --------------------
+# =========================
+# SESSION
+# =========================
+if "user" not in st.session_state:
+    st.session_state.user = None
 
-if not user:
-    st.markdown(f"""
-    <div class="hero">
-        <h1>🌉 CareerBridge AI</h1>
-        <h2>{t['welcome']}</h2>
-        <p>{t['subtitle']}</p>
-    </div>
-    """, unsafe_allow_html=True)
+if "access_token" not in st.session_state:
+    st.session_state.access_token = None
 
-    login_tab, signup_tab = st.tabs([t["login"], t["signup"]])
+if "refresh_token" not in st.session_state:
+    st.session_state.refresh_token = None
+
+def set_user_session(response):
+    session = getattr(response, "session", None)
+    user = getattr(response, "user", None)
+
+    if session and user:
+        st.session_state.user = user
+        st.session_state.access_token = session.access_token
+        st.session_state.refresh_token = session.refresh_token
+        try:
+            supabase.auth.set_session(
+                session.access_token,
+                session.refresh_token
+            )
+        except Exception:
+            pass
+        return True
+
+    return False
+
+def restore_session():
+    if st.session_state.access_token and st.session_state.refresh_token:
+        try:
+            supabase.auth.set_session(
+                st.session_state.access_token,
+                st.session_state.refresh_token
+            )
+            return True
+        except Exception:
+            st.session_state.user = None
+            st.session_state.access_token = None
+            st.session_state.refresh_token = None
+    return False
+
+def current_user():
+    return st.session_state.user
+
+# =========================
+# AUTHENTICATION
+# =========================
+def auth_page():
+    st.markdown(
+        f'<div class="main-title"><h1>{T["title"]}</h1>'
+        f'<p>{T["subtitle"]}</p></div>',
+        unsafe_allow_html=True
+    )
+
+    login_tab, signup_tab = st.tabs([T["login"], T["signup"]])
 
     with login_tab:
-        with st.form("login_form"):
-            email = st.text_input(t["email"])
-            password = st.text_input(t["password"], type="password")
-            login_button = st.form_submit_button(t["login"], use_container_width=True)
+        st.subheader(T["login"])
+        email = st.text_input(T["email"], key="login_email")
+        password = st.text_input(
+            T["password"], type="password", key="login_password"
+        )
 
-        if login_button:
-            try:
-                response = supabase.auth.sign_in_with_password({
-                    "email": email,
-                    "password": password
-                })
-                st.session_state.access_token = response.session.access_token
-                st.session_state.refresh_token = response.session.refresh_token
-                st.success(t["success"])
-                st.rerun()
-            except Exception as e:
-                db_error(e)
+        if st.button(T["login"], use_container_width=True):
+            if not email.strip() or not password:
+                st.warning(
+                    "أدخل البريد وكلمة المرور."
+                    if AR else "Enter your email and password."
+                )
+            else:
+                try:
+                    response = supabase.auth.sign_in_with_password({
+                        "email": email.strip(),
+                        "password": password
+                    })
+
+                    if set_user_session(response):
+                        st.success(
+                            "تم تسجيل الدخول."
+                            if AR else "Login successful."
+                        )
+                        st.rerun()
+                    else:
+                        st.error(
+                            "لم يتم إنشاء جلسة. تحقق من بيانات الدخول."
+                            if AR else "Login session was not created."
+                        )
+
+                except Exception as e:
+                    st.error(
+                        "تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور."
+                        if AR else
+                        "Login failed. Check your email and password."
+                    )
+                    st.caption(str(e))
 
     with signup_tab:
-        with st.form("signup_form"):
-            full_name = st.text_input(t["full_name"])
-            email = st.text_input(t["email"])
-            password = st.text_input(t["password"], type="password")
-            account_role = st.selectbox(
-                t["role"], [t["seeker"], t["company"]]
-            )
-            signup_button = st.form_submit_button(
-                t["signup"], use_container_width=True
-            )
+        st.subheader(T["signup"])
 
-        if signup_button:
-            if not full_name or not email or len(password) < 8:
-                st.warning(t["empty"] + " — " + t["password_help"])
+        full_name = st.text_input(T["name"], key="signup_name")
+        email = st.text_input(T["email"], key="signup_email")
+        password = st.text_input(
+            T["password"],
+            type="password",
+            key="signup_password"
+        )
+
+        # قيم داخلية إنجليزية ثابتة، والواجهة تعرض النص المترجم فقط
+        role_value = st.selectbox(
+            T["role"],
+            ["job_seeker", "employer"],
+            format_func=lambda x: (
+                T["seeker"] if x == "job_seeker" else T["company"]
+            )
+        )
+
+        if st.button(T["signup"], use_container_width=True):
+            if not full_name.strip() or not email.strip() or not password:
+                st.warning(
+                    "أكمل جميع الحقول."
+                    if AR else "Please complete all fields."
+                )
+
+            elif len(password) < 6:
+                st.warning(
+                    "كلمة المرور يجب ألا تقل عن 6 أحرف."
+                    if AR else "Password must be at least 6 characters."
+                )
+
+            elif not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email.strip()):
+                st.warning(
+                    "البريد الإلكتروني غير صحيح."
+                    if AR else "Invalid email address."
+                )
+
             else:
-                role_value = "Job Seeker" if account_role == t["seeker"] else "Company"
                 try:
+                    # لا نرسل النص العربي إلى بيانات الحساب
+                    database_role = (
+                        "Job Seeker"
+                        if role_value == "job_seeker"
+                        else "Company"
+                    )
+
                     response = supabase.auth.sign_up({
-                        "email": email,
+                        "email": email.strip(),
                         "password": password,
                         "options": {
                             "data": {
-                                "full_name": full_name,
-                                "role": role_value
+                                "role": database_role
                             }
                         }
                     })
-                    if response.session:
-                        st.session_state.access_token = response.session.access_token
-                        st.session_state.refresh_token = response.session.refresh_token
-                        st.success(t["success"])
-                        st.rerun()
-                    else:
-                        st.info(
-                            "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل، ثم سجل الدخول."
-                            if st.session_state.lang == "ar"
-                            else "Account created. Check your email to confirm, then log in."
+
+                    if set_user_session(response):
+                        # حفظ الاسم بعد إنشاء الجلسة
+                        try:
+                            supabase.table("profiles").upsert({
+                                "id": str(st.session_state.user.id),
+                                "full_name": full_name.strip(),
+                                "role": database_role
+                            }).execute()
+                        except Exception:
+                            pass
+
+                        st.success(
+                            "تم إنشاء الحساب بنجاح."
+                            if AR else "Account created successfully."
                         )
+                        st.rerun()
+
+                    else:
+                        st.success(
+                            "تم إرسال طلب التسجيل. إذا طُلب منك تأكيد البريد، افتح بريدك الإلكتروني ثم ارجع وسجّل الدخول."
+                            if AR else
+                            "Signup submitted. If email confirmation is required, confirm your email and then log in."
+                        )
+
+                except UnicodeEncodeError:
+                    st.error(
+                        "حدث خطأ في ترميز البيانات. تأكد أن البريد وكلمة المرور لا يحتويان على أحرف غير معتادة، ثم أعد المحاولة."
+                        if AR else
+                        "Text encoding error. Check your email and password, then try again."
+                    )
+
                 except Exception as e:
-                    db_error(e)
+                    error_text = str(e)
+                    if "already registered" in error_text.lower() or "user already registered" in error_text.lower():
+                        st.error(
+                            "هذا البريد مسجل مسبقًا. انتقل إلى تسجيل الدخول."
+                            if AR else "This email is already registered. Please log in."
+                        )
+                    else:
+                        st.error(
+                            "تعذر إنشاء الحساب. راجع البيانات وحاول مجددًا."
+                            if AR else "Signup failed. Check your details and try again."
+                        )
+                        st.caption(error_text[:500])
 
-    st.stop()
-
-# -------------------- USER PROFILE --------------------
-
-try:
-    profile_result = (
+# =========================
+# DATABASE HELPERS
+# =========================
+def get_profile(user_id):
+    result = (
         supabase.table("profiles")
         .select("*")
-        .eq("id", user.id)
-        .maybe_single()
+        .eq("id", str(user_id))
+        .limit(1)
         .execute()
     )
-    profile = profile_result.data
-except Exception as e:
-    profile = None
-    db_error(e)
+    return result.data[0] if result.data else None
 
-if not profile:
-    st.error(t["no_profile"])
-    st.stop()
-
-role = profile.get("role", "Job Seeker")
-is_company = role == "Company"
-
-# -------------------- SIDEBAR NAVIGATION --------------------
-
-with st.sidebar:
-    st.divider()
-    st.write(f"👤 {profile.get('full_name') or user.email}")
-    st.caption(user.email)
-
-    if is_company:
-        pages = [
-            t["dashboard"], t["company_section"],
-            t["post"], t["manage"], t["applicants"]
-        ]
-    else:
-        pages = [
-            t["dashboard"], t["jobs"], t["applications"],
-            t["resume"], t["profile"]
-        ]
-
-    page = st.radio("Navigation", pages)
-
-    st.divider()
-    if st.button(t["logout"], use_container_width=True):
-        try:
-            supabase.auth.sign_out()
-        except Exception:
-            pass
-        for key in ["access_token", "refresh_token"]:
-            st.session_state.pop(key, None)
-        st.rerun()
-
-# -------------------- COMPANY DATA --------------------
-
-company_data = None
-if is_company:
+def get_user_role():
+    user = current_user()
+    if not user:
+        return None
     try:
-        company_result = (
-            supabase.table("companies")
-            .select("*")
-            .eq("owner_id", user.id)
-            .limit(1)
-            .execute()
-        )
-        if company_result.data:
-            company_data = company_result.data[0]
-    except Exception as e:
-        db_error(e)
+        profile = get_profile(user.id)
+        if profile:
+            return profile.get("role")
+    except Exception:
+        pass
+    return None
 
-# -------------------- DASHBOARD --------------------
+def get_company(user_id):
+    result = (
+        supabase.table("companies")
+        .select("*")
+        .eq("owner_id", str(user_id))
+        .limit(1)
+        .execute()
+    )
+    return result.data[0] if result.data else None
 
-if page == t["dashboard"]:
-    st.markdown(f"""
-    <div class="hero">
-        <h1>🌉 {t['welcome']}</h1>
-        <p>{t['subtitle']}</p>
-    </div>
-    """, unsafe_allow_html=True)
+# =========================
+# MAIN PAGES
+# =========================
+def dashboard():
+    st.markdown(
+        f'<div class="main-title"><h1>{T["welcome"]}</h1>'
+        f'<p>{T["subtitle"]}</p></div>',
+        unsafe_allow_html=True
+    )
 
-    if is_company:
-        if not company_data:
-            st.warning(t["no_company"])
-        else:
-            try:
-                jobs_data = (
-                    supabase.table("jobs")
-                    .select("*")
-                    .eq("company_id", company_data["id"])
-                    .execute().data or []
-                )
-                job_ids = [j["id"] for j in jobs_data]
-                apps_data = []
-                if job_ids:
-                    apps_data = (
-                        supabase.table("applications")
-                        .select("*")
-                        .in_("job_id", job_ids)
-                        .execute().data or []
-                    )
-                a, b = st.columns(2)
-                a.markdown(
-                    f'<div class="metric"><p>{t["company_jobs"]}</p><h2>{len(jobs_data)}</h2></div>',
-                    unsafe_allow_html=True
-                )
-                b.markdown(
-                    f'<div class="metric"><p>{t["applicants_count"]}</p><h2>{len(apps_data)}</h2></div>',
-                    unsafe_allow_html=True
-                )
-            except Exception as e:
-                db_error(e)
-    else:
-        try:
-            jobs_data = (
-                supabase.table("jobs")
-                .select("*")
-                .eq("status", "published")
-                .execute().data or []
-            )
-            apps_data = (
-                supabase.table("applications")
-                .select("*")
-                .eq("applicant_id", user.id)
-                .execute().data or []
-            )
-            a, b, c = st.columns(3)
-            a.markdown(
-                f'<div class="metric"><p>{t["available"]}</p><h2>{len(jobs_data)}</h2></div>',
-                unsafe_allow_html=True
-            )
-            b.markdown(
-                f'<div class="metric"><p>{t["my_apps"]}</p><h2>{len(apps_data)}</h2></div>',
-                unsafe_allow_html=True
-            )
-            c.markdown(
-                f'<div class="metric"><p>{t["active"]}</p><h2>✓</h2></div>',
-                unsafe_allow_html=True
-            )
-            st.subheader(t["jobs"])
-            for job in jobs_data[:4]:
-                with st.container(border=True):
-                    st.subheader(job["title"])
-                    st.write(job.get("location") or "")
-                    st.caption(job.get("employment_type") or "")
-        except Exception as e:
-            db_error(e)
+    st.write(
+        "منصة تساعد الخريجين على اكتشاف الفرص المناسبة، "
+        "وتساعد الشركات على الوصول إلى الكفاءات."
+        if AR else
+        "A platform helping graduates discover suitable opportunities "
+        "and companies find talent."
+    )
 
-# -------------------- COMPANY PROFILE --------------------
+    col1, col2, col3 = st.columns(3)
 
-elif page == t["company_section"]:
-    st.title(t["company_setup"])
-    with st.form("company_form"):
-        name = st.text_input(
-            t["company_name"],
-            value=company_data.get("name", "") if company_data else ""
-        )
-        website = st.text_input(
-            t["website"],
-            value=company_data.get("website", "") if company_data else ""
-        )
-        industry = st.text_input(
-            t["industry"],
-            value=company_data.get("industry", "") if company_data else ""
-        )
-        location = st.text_input(
-            t["location"],
-            value=company_data.get("location", "") if company_data else ""
-        )
-        description = st.text_area(
-            t["about"],
-            value=company_data.get("description", "") if company_data else ""
-        )
-        save_company = st.form_submit_button(t["create_company"])
+    try:
+        jobs = supabase.table("jobs").select("id").eq(
+            "status", "published"
+        ).execute().data
+        job_count = len(jobs)
+    except Exception:
+        job_count = 0
 
-    if save_company:
-        if not name:
-            st.warning(t["empty"])
-        else:
-            payload = {
-                "owner_id": user.id,
-                "name": name,
-                "website": website or None,
-                "industry": industry or None,
-                "location": location or None,
-                "description": description or None,
-                "verification_status": "pending"
-            }
-            try:
-                if company_data:
-                    supabase.table("companies").update(payload).eq(
-                        "id", company_data["id"]
-                    ).execute()
-                else:
-                    supabase.table("companies").insert(payload).execute()
-                st.success(t["success"])
-                st.rerun()
-            except Exception as e:
-                db_error(e)
+    try:
+        apps = supabase.table("applications").select("id").eq(
+            "applicant_id", str(current_user().id)
+        ).execute().data
+        app_count = len(apps)
+    except Exception:
+        app_count = 0
 
-    if company_data:
-        st.info(
-            f'{t["verification"]}: {company_data.get("verification_status", "pending")}'
-        )
+    col1.metric("الوظائف المتاحة" if AR else "Available Jobs", job_count)
+    col2.metric("طلباتي" if AR else "My Applications", app_count)
+    col3.metric("حالة الحساب" if AR else "Account", "نشط" if AR else "Active")
 
-# -------------------- EXPLORE JOBS --------------------
-
-elif page == t["jobs"]:
-    st.title(t["jobs"])
-    keyword = st.text_input(t["search"])
+def explore_jobs():
+    st.header(T["jobs"])
+    search = st.text_input(
+        "ابحث عن مسمى وظيفي أو موقع" if AR
+        else "Search job title or location"
+    )
 
     try:
         result = (
@@ -554,251 +394,430 @@ elif page == t["jobs"]:
             .order("created_at", desc=True)
             .execute()
         )
-        jobs_data = result.data or []
+        jobs = result.data or []
 
-        for job in jobs_data:
-            if keyword.lower() not in (
-                job["title"] + " " +
-                (job.get("description") or "") + " " +
-                (job.get("location") or "")
-            ).lower():
-                continue
+        if search.strip():
+            term = search.strip().lower()
+            jobs = [
+                job for job in jobs
+                if term in str(job.get("title", "")).lower()
+                or term in str(job.get("location", "")).lower()
+            ]
 
+        if not jobs:
+            st.info(T["no_jobs"])
+
+        for job in jobs:
             with st.container(border=True):
-                st.subheader(job["title"])
-                st.write(job.get("location") or "")
+                st.subheader(job.get("title", ""))
+                st.write(job.get("description", ""))
                 st.caption(
-                    f'{job.get("employment_type") or ""} · {job.get("workplace_type") or ""}'
+                    f'{job.get("location") or "—"} | '
+                    f'{job.get("employment_type") or "—"} | '
+                    f'{job.get("experience_level") or "—"}'
                 )
-                st.write(job["description"])
-                with st.form(f'apply_{job["id"]}'):
-                    cover = st.text_area(t["cover"])
-                    apply_button = st.form_submit_button(t["apply"])
-                if apply_button:
+
+                salary_min = job.get("salary_min")
+                salary_max = job.get("salary_max")
+                if salary_min or salary_max:
+                    st.write(
+                        f'{salary_min or ""} - {salary_max or ""} '
+                        f'{job.get("currency") or ""}'
+                    )
+
+                if st.button(
+                    "التقديم على الوظيفة" if AR else "Apply",
+                    key=f'apply_{job["id"]}'
+                ):
                     try:
                         supabase.table("applications").insert({
                             "job_id": job["id"],
-                            "applicant_id": user.id,
-                            "cover_letter": cover or None,
+                            "applicant_id": str(current_user().id),
                             "status": "pending"
                         }).execute()
-                        st.success(t["success"])
+
+                        st.success(
+                            "تم إرسال طلبك."
+                            if AR else "Application submitted."
+                        )
                     except Exception as e:
-                        db_error(e)
+                        st.error(
+                            "تعذر التقديم. ربما سبق أن قدمت على هذه الوظيفة."
+                            if AR else
+                            "Application failed. You may have already applied."
+                        )
+                        st.caption(str(e)[:300])
 
-        if not jobs_data:
-            st.info(t["no_jobs"])
     except Exception as e:
-        db_error(e)
+        st.error(T["error"])
+        st.caption(str(e)[:300])
 
-# -------------------- MY APPLICATIONS --------------------
-
-elif page == t["applications"]:
-    st.title(t["applications"])
+def my_applications():
+    st.header(T["applications"])
     try:
         result = (
             supabase.table("applications")
-            .select("*, jobs(title, location)")
-            .eq("applicant_id", user.id)
+            .select("id,job_id,status,created_at")
+            .eq("applicant_id", str(current_user().id))
             .order("created_at", desc=True)
             .execute()
         )
-        apps = result.data or []
-        if apps:
-            for app in apps:
-                job_info = app.get("jobs") or {}
-                with st.container(border=True):
-                    st.subheader(job_info.get("title", "Job"))
-                    st.write(job_info.get("location") or "")
-                    st.caption(
-                        f'{t["status"]}: {app.get("status", "")}'
-                    )
-        else:
-            st.info(t["no_applications"])
+
+        applications = result.data or []
+        if not applications:
+            st.info(
+                "لم تقدم على أي وظيفة بعد."
+                if AR else "You have not applied to any jobs yet."
+            )
+            return
+
+        for app in applications:
+            with st.container(border=True):
+                st.write(f'**{app["status"]}**')
+                st.caption(
+                    f'Job ID: {app["job_id"]} | {app.get("created_at") or ""}'
+                )
     except Exception as e:
-        db_error(e)
+        st.error(T["error"])
+        st.caption(str(e)[:300])
 
-# -------------------- RESUME --------------------
+def profile_page():
+    st.header(T["profile"])
+    user = current_user()
 
-elif page == t["resume"]:
-    st.title(t["resume"])
-    st.write(t["resume_note"])
-    uploaded = st.file_uploader(t["upload"], type=["pdf"])
+    try:
+        profile = get_profile(user.id) or {}
+    except Exception:
+        profile = {}
 
-    if uploaded and st.button(t["analyze"]):
+    name = st.text_input(
+        T["name"],
+        value=profile.get("full_name") or ""
+    )
+    phone = st.text_input(
+        "رقم الهاتف" if AR else "Phone",
+        value=profile.get("phone") or ""
+    )
+    location = st.text_input(
+        "الموقع" if AR else "Location",
+        value=profile.get("location") or ""
+    )
+    headline = st.text_input(
+        "التخصص أو العنوان المهني" if AR else "Professional headline",
+        value=profile.get("headline") or ""
+    )
+    bio = st.text_area(
+        "نبذة عنك" if AR else "About you",
+        value=profile.get("bio") or ""
+    )
+
+    if st.button(T["save"]):
+        try:
+            supabase.table("profiles").upsert({
+                "id": str(user.id),
+                "full_name": name,
+                "phone": phone,
+                "location": location,
+                "headline": headline,
+                "bio": bio
+            }).execute()
+            st.success(T["success"])
+        except Exception as e:
+            st.error(T["error"])
+            st.caption(str(e)[:300])
+
+def resume_analysis():
+    st.header(T["resume"])
+    st.write(
+        "ارفع ملف PDF لاستخراج النص وتحليل الكلمات والمهارات الظاهرة فيه."
+        if AR else
+        "Upload a PDF to extract its text and identify skills and keywords."
+    )
+
+    uploaded = st.file_uploader(
+        "اختر ملف PDF" if AR else "Choose PDF file",
+        type=["pdf"]
+    )
+
+    if uploaded:
         try:
             reader = PdfReader(BytesIO(uploaded.getvalue()))
-            resume_text = "\n".join(
-                p.extract_text() or "" for p in reader.pages
+            extracted = "\n".join(
+                page.extract_text() or "" for page in reader.pages
             )
-            st.session_state.resume_text = resume_text
-            st.success(t["success"])
+
+            st.subheader("النص المستخرج" if AR else "Extracted Text")
             st.text_area(
-                "Resume Text",
-                resume_text,
-                height=300
+                "محتوى السيرة الذاتية" if AR else "Resume content",
+                extracted,
+                height=220
             )
-        except Exception as e:
-            db_error(e)
 
-# -------------------- PROFILE --------------------
+            skills = [
+                "python", "java", "php", "sql", "html", "css",
+                "javascript", "networking", "linux", "excel",
+                "communication", "programming", "cybersecurity"
+            ]
 
-elif page == t["profile"]:
-    st.title(t["profile"])
-    with st.form("profile_form"):
-        full_name = st.text_input(
-            t["full_name"], value=profile.get("full_name") or ""
-        )
-        phone = st.text_input(
-            t["phone"], value=profile.get("phone") or ""
-        )
-        location = st.text_input(
-            t["location"], value=profile.get("location") or ""
-        )
-        headline = st.text_input(
-            t["headline"], value=profile.get("headline") or ""
-        )
-        bio = st.text_area(
-            t["bio"], value=profile.get("bio") or ""
-        )
-        save_profile = st.form_submit_button(t["save"])
+            found = [
+                skill for skill in skills
+                if skill in extracted.lower()
+            ]
 
-    if save_profile:
-        try:
-            supabase.table("profiles").update({
-                "full_name": full_name,
-                "phone": phone or None,
-                "location": location or None,
-                "headline": headline or None,
-                "bio": bio or None
-            }).eq("id", user.id).execute()
-            st.success(t["success"])
-            st.rerun()
-        except Exception as e:
-            db_error(e)
-
-# -------------------- POST JOB --------------------
-
-elif page == t["post"]:
-    st.title(t["post"])
-
-    if not company_data:
-        st.warning(t["no_company"])
-    else:
-        with st.form("job_form"):
-            title = st.text_input(t["title"])
-            description = st.text_area(t["description"], height=160)
-            location = st.text_input(t["location"])
-            employment_type = st.selectbox(
-                t["type"],
-                [t["fulltime"], t["parttime"], t["internship"]]
+            st.subheader(
+                "المهارات المكتشفة" if AR else "Detected Skills"
             )
-            workplace_type = st.selectbox(
-                t["workplace"],
-                [t["remote"], t["onsite"], t["hybrid"]]
-            )
-            experience_level = st.selectbox(
-                t["experience"],
-                [t["entry"], t["mid"], t["senior"]]
-            )
-            publish_job = st.form_submit_button(t["publish"])
-
-        if publish_job:
-            if not title or not description:
-                st.warning(t["empty"])
+            if found:
+                st.write(", ".join(found))
             else:
-                type_map = {
-                    t["fulltime"]: "Full-time",
-                    t["parttime"]: "Part-time",
-                    t["internship"]: "Internship"
-                }
-                workplace_map = {
-                    t["remote"]: "Remote",
-                    t["onsite"]: "On-site",
-                    t["hybrid"]: "Hybrid"
-                }
-                experience_map = {
-                    t["entry"]: "Entry",
-                    t["mid"]: "Mid",
-                    t["senior"]: "Senior"
-                }
-                try:
-                    supabase.table("jobs").insert({
-                        "company_id": company_data["id"],
-                        "title": title,
-                        "description": description,
-                        "location": location or None,
-                        "employment_type": type_map[employment_type],
-                        "workplace_type": workplace_map[workplace_type],
-                        "experience_level": experience_map[experience_level],
-                        "status": "published"
-                    }).execute()
-                    st.success(t["success"])
-                except Exception as e:
-                    db_error(e)
-
-# -------------------- MANAGE JOBS --------------------
-
-elif page == t["manage"]:
-    st.title(t["manage"])
-    if not company_data:
-        st.warning(t["no_company"])
-    else:
-        try:
-            jobs_data = (
-                supabase.table("jobs")
-                .select("*")
-                .eq("company_id", company_data["id"])
-                .order("created_at", desc=True)
-                .execute().data or []
-            )
-            for job in jobs_data:
-                with st.container(border=True):
-                    st.subheader(job["title"])
-                    st.caption(job.get("status", ""))
-                    if st.button("🗑️ " + ("حذف الوظيفة" if st.session_state.lang == "ar" else "Delete Job"), key=f'del_{job["id"]}'):
-                        supabase.table("jobs").delete().eq(
-                            "id", job["id"]
-                        ).execute()
-                        st.rerun()
-        except Exception as e:
-            db_error(e)
-
-# -------------------- APPLICANTS --------------------
-
-elif page == t["applicants"]:
-    st.title(t["applicants"])
-    if not company_data:
-        st.warning(t["no_company"])
-    else:
-        try:
-            jobs_data = (
-                supabase.table("jobs")
-                .select("id, title")
-                .eq("company_id", company_data["id"])
-                .execute().data or []
-            )
-            job_ids = [j["id"] for j in jobs_data]
-            if job_ids:
-                apps = (
-                    supabase.table("applications")
-                    .select("*")
-                    .in_("job_id", job_ids)
-                    .order("created_at", desc=True)
-                    .execute().data or []
+                st.info(
+                    "لم يتم اكتشاف مهارات من القائمة الأساسية."
+                    if AR else "No skills from the basic list were detected."
                 )
-                job_names = {j["id"]: j["title"] for j in jobs_data}
-                for app in apps:
-                    with st.container(border=True):
-                        st.subheader(job_names.get(app["job_id"], "Job"))
-                        st.write(f'Applicant ID: {app["applicant_id"]}')
-                        st.caption(
-                            f'{t["status"]}: {app.get("status", "")}'
-                        )
-            else:
-                st.info(t["no_applications"])
-        except Exception as e:
-            db_error(e)
 
-st.divider()
-st.caption("🌉 CareerBridge AI | Connecting Talent With Opportunity")
+            st.caption(
+                "هذا تحليل أولي للكلمات وليس تقييمًا نهائيًا للسيرة الذاتية."
+                if AR else
+                "This is a basic keyword scan, not a full AI resume evaluation."
+            )
+
+        except Exception as e:
+            st.error(
+                "تعذر قراءة الملف. تأكد أنه PDF صالح."
+                if AR else "Could not read the PDF file."
+            )
+            st.caption(str(e)[:300])
+
+def create_company():
+    user = current_user()
+    st.subheader(
+        "بيانات الشركة" if AR else "Company Profile"
+    )
+
+    try:
+        existing = get_company(user.id)
+    except Exception:
+        existing = None
+
+    if existing:
+        st.success(
+            f'الشركة المسجلة: {existing.get("name")}'
+            if AR else f'Registered company: {existing.get("name")}'
+        )
+        return existing
+
+    name = st.text_input("اسم الشركة" if AR else "Company Name")
+    industry = st.text_input("المجال" if AR else "Industry")
+    location = st.text_input("الموقع" if AR else "Location")
+    website = st.text_input("الموقع الإلكتروني" if AR else "Website")
+    description = st.text_area("وصف الشركة" if AR else "Description")
+
+    if st.button("حفظ بيانات الشركة" if AR else "Save Company"):
+        if not name.strip():
+            st.warning(
+                "أدخل اسم الشركة."
+                if AR else "Enter the company name."
+            )
+        else:
+            try:
+                supabase.table("companies").insert({
+                    "owner_id": str(user.id),
+                    "name": name.strip(),
+                    "industry": industry,
+                    "location": location,
+                    "website": website,
+                    "description": description,
+                    "verification_status": "pending"
+                }).execute()
+                st.success(T["success"])
+                st.rerun()
+            except Exception as e:
+                st.error(T["error"])
+                st.caption(str(e)[:300])
+
+def post_job():
+    st.header(T["post_job"])
+    user = current_user()
+
+    try:
+        company = get_company(user.id)
+    except Exception:
+        company = None
+
+    if not company:
+        st.info(
+            "أنشئ ملف الشركة أولًا من قسم نشر وظيفة."
+            if AR else "Create your company profile first."
+        )
+        create_company()
+        return
+
+    title = st.text_input("المسمى الوظيفي" if AR else "Job Title")
+    description = st.text_area("وصف الوظيفة" if AR else "Job Description")
+    location = st.text_input("الموقع" if AR else "Location")
+
+    employment = st.selectbox(
+        "نوع الوظيفة" if AR else "Employment Type",
+        ["Full-time", "Part-time", "Internship", "Remote"]
+    )
+
+    experience = st.selectbox(
+        "مستوى الخبرة" if AR else "Experience Level",
+        ["Entry", "Junior", "Mid", "Senior"]
+    )
+
+    salary_min = st.number_input(
+        "الحد الأدنى للراتب" if AR else "Minimum Salary",
+        min_value=0
+    )
+    salary_max = st.number_input(
+        "الحد الأعلى للراتب" if AR else "Maximum Salary",
+        min_value=0
+    )
+
+    if st.button("نشر الوظيفة" if AR else "Publish Job"):
+        if not title.strip() or not description.strip():
+            st.warning(
+                "أدخل المسمى والوصف."
+                if AR else "Enter a title and description."
+            )
+        else:
+            try:
+                supabase.table("jobs").insert({
+                    "company_id": company["id"],
+                    "title": title.strip(),
+                    "description": description.strip(),
+                    "location": location,
+                    "employment_type": employment,
+                    "workplace_type": "onsite",
+                    "experience_level": experience,
+                    "salary_min": salary_min or None,
+                    "salary_max": salary_max or None,
+                    "currency": "YER",
+                    "status": "published",
+                    "published_at": datetime.utcnow().isoformat()
+                }).execute()
+
+                st.success(T["success"])
+                st.rerun()
+            except Exception as e:
+                st.error(T["error"])
+                st.caption(str(e)[:300])
+
+def manage_jobs():
+    st.header(T["manage_jobs"])
+    user = current_user()
+
+    try:
+        company = get_company(user.id)
+        if not company:
+            st.info(
+                "أنشئ ملف الشركة أولًا."
+                if AR else "Create your company profile first."
+            )
+            return
+
+        result = (
+            supabase.table("jobs")
+            .select("*")
+            .eq("company_id", company["id"])
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        jobs = result.data or []
+        if not jobs:
+            st.info(
+                "لم تنشر وظائف بعد."
+                if AR else "You have not posted any jobs yet."
+            )
+
+        for job in jobs:
+            with st.container(border=True):
+                st.subheader(job.get("title", ""))
+                st.write(job.get("description", ""))
+                st.caption(job.get("status", ""))
+
+                if st.button(
+                    "حذف الوظيفة" if AR else "Delete Job",
+                    key=f'delete_{job["id"]}'
+                ):
+                    supabase.table("jobs").delete().eq(
+                        "id", job["id"]
+                    ).execute()
+                    st.success(T["success"])
+                    st.rerun()
+
+    except Exception as e:
+        st.error(T["error"])
+        st.caption(str(e)[:300])
+
+# =========================
+# APP ROUTING
+# =========================
+if not st.session_state.user:
+    restore_session()
+
+if not st.session_state.user:
+    auth_page()
+    st.stop()
+
+user = current_user()
+role = get_user_role()
+
+st.sidebar.markdown(f"### {T['title']}")
+st.sidebar.write(
+    user.email if getattr(user, "email", None) else ""
+)
+
+if role == "Company":
+    pages = [
+        T["dashboard"],
+        T["post_job"],
+        T["manage_jobs"],
+        T["profile"]
+    ]
+else:
+    pages = [
+        T["dashboard"],
+        T["jobs"],
+        T["applications"],
+        T["resume"],
+        T["profile"]
+    ]
+
+page = st.sidebar.radio(
+    "القائمة" if AR else "Menu",
+    pages
+)
+
+if st.sidebar.button(T["logout"], use_container_width=True):
+    try:
+        supabase.auth.sign_out()
+    except Exception:
+        pass
+
+    for key in [
+        "user", "access_token", "refresh_token"
+    ]:
+        st.session_state[key] = None
+
+    st.rerun()
+
+if page == T["dashboard"]:
+    dashboard()
+elif page == T["jobs"]:
+    explore_jobs()
+elif page == T["applications"]:
+    my_applications()
+elif page == T["profile"]:
+    profile_page()
+elif page == T["resume"]:
+    resume_analysis()
+elif page == T["post_job"]:
+    post_job()
+elif page == T["manage_jobs"]:
+    manage_jobs()
+
+st.sidebar.markdown("---")
+st.sidebar.caption("CareerBridge AI © 2026")
