@@ -193,12 +193,13 @@ def auth_page():
                             if AR else "Login session was not created."
                         )
 
+                                except UnicodeEncodeError:
+                    st.error("حدث خطأ في ترميز البيانات.")
+                    st.code(traceback.format_exc())
+
                 except Exception as e:
-                    st.error(
-                        "تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور."
-                        if AR else
-                        "Login failed. Check your email and password."
-                    )
+                    st.error("تعذر إنشاء الحساب.")
+                    st.code(traceback.format_exc())
                     st.caption(str(e))
 
     with signup_tab:
