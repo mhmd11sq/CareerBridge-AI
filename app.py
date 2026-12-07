@@ -811,7 +811,7 @@ elif selected_page == "طلبات التقديم":
 
                         status = st.selectbox(
                             "حالة الطلب",
-                            ["pending", "reviewing", "accepted", "rejected"],
+                            ["pending", "reviewing", "shortlisted", "accepted", "rejected"],
                             index=[
                                 "pending", "reviewing", "accepted", "rejected"
                             ].index(app.get("status", "pending"))
