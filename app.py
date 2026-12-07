@@ -447,31 +447,56 @@ elif selected_page == "نشر وظيفة":
         with st.form("job_form"):
             title = st.text_input("عنوان الوظيفة")
             description = st.text_area("وصف الوظيفة")
-            employment = st.selectbox(
+
+            employment_options = {
+                "دوام كامل": "full_time",
+                "دوام جزئي": "part_time",
+                "تدريب": "internship",
+                "عمل حر": "freelance"
+            }
+
+            employment_label = st.selectbox(
                 "نوع العمل",
-                ["دوام كامل", "دوام جزئي", "تدريب", "عمل حر"]
+                list(employment_options.keys())
             )
-            
-workplace_options = {
-    "حضوري": "onsite",
-    "عن بعد": "remote",
-    "هجين": "hybrid"
-}
+            employment = employment_options[employment_label]
 
-workplace_label = st.selectbox(
-    "مكان العمل",
-    list(workplace_options.keys())
-)
+            workplace_options = {
+                "حضوري": "onsite",
+                "عن بعد": "remote",
+                "هجين": "hybrid"
+            }
 
-workplace = workplace_options[workplace_label]
+            workplace_label = st.selectbox(
+                "مكان العمل",
+                list(workplace_options.keys())
+            )
+            workplace = workplace_options[workplace_label]
+
             location = st.text_input("الموقع")
-            experience = st.selectbox(
+
+            experience_options = {
+                "مبتدئ": "entry",
+                "متوسط": "mid",
+                "متقدم": "senior"
+            }
+
+            experience_label = st.selectbox(
                 "مستوى الخبرة",
-                ["مبتدئ", "متوسط", "متقدم"]
+                list(experience_options.keys())
             )
-            salary_min = st.number_input("الحد الأدنى للراتب", min_value=0)
-            salary_max = st.number_input("الحد الأعلى للراتب", min_value=0)
+            experience = experience_options[experience_label]
+
+            salary_min = st.number_input(
+                "الحد الأدنى للراتب",
+                min_value=0
+            )
+            salary_max = st.number_input(
+                "الحد الأعلى للراتب",
+                min_value=0
+            )
             currency = st.selectbox("العملة", ["YER", "USD"])
+
             publish = st.form_submit_button("نشر الوظيفة")
 
         if publish:
@@ -483,23 +508,26 @@ workplace = workplace_options[workplace_label]
                 try:
                     supabase.table("jobs").insert({
                         "company_id": company[0]["id"],
-                        "title": title,
-                        "description": description,
+                        "title": title.strip(),
+                        "description": description.strip(),
                         "employment_type": employment,
                         "workplace_type": workplace,
-                        "location": location,
+                        "location": location.strip(),
                         "experience_level": experience,
                         "salary_min": salary_min or None,
                         "salary_max": salary_max or None,
                         "currency": currency,
                         "status": "published",
-                        "published_at": datetime.now(timezone.utc).isoformat()
+                        "published_at": datetime.now(
+                            timezone.utc
+                        ).isoformat()
                     }).execute()
+
                     st.success("تم نشر الوظيفة بنجاح.")
                     st.rerun()
+
                 except Exception as e:
                     st.error(f"تعذر نشر الوظيفة: {e}")
-
 
 # -----------------------------
 # 10. إدارة وظائف الشركة
