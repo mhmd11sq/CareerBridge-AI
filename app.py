@@ -451,10 +451,19 @@ elif selected_page == "نشر وظيفة":
                 "نوع العمل",
                 ["دوام كامل", "دوام جزئي", "تدريب", "عمل حر"]
             )
-            workplace = st.selectbox(
-                "مكان العمل",
-                ["حضوري", "عن بعد", "هجين"]
-            )
+            
+workplace_options = {
+    "حضوري": "onsite",
+    "عن بعد": "remote",
+    "هجين": "hybrid"
+}
+
+workplace_label = st.selectbox(
+    "مكان العمل",
+    list(workplace_options.keys())
+)
+
+workplace = workplace_options[workplace_label]
             location = st.text_input("الموقع")
             experience = st.selectbox(
                 "مستوى الخبرة",
